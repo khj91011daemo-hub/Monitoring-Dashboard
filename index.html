@@ -5,26 +5,39 @@
 <title>Sales_Monitoring</title>
 <style>
   :root {
-    --bar-h: 56px;      /* Power BI 하단 바 높이 */
-    --cut-w: 175px;     /* 오른쪽에서 가릴 폭(확대/축소 + SNS·공유·전체화면) */
-    --bg: #ffffff;      /* 가려진 영역 배경색 */
+    --bar-h: 36px;       /* 하단 바 아랫줄 높이 */
+    --bar-bg: #EAEAEA;   /* 하단 바 아랫줄 배경색(실측) */
+    --nav-l: 89px;       /* 중앙에서 왼쪽 덮개 끝까지 거리 (< 왼쪽 여백 14px) */
+    --nav-r: 28px;       /* 중앙에서 오른쪽 덮개 시작까지 거리 (> 오른쪽 여백 14px) */
+    --full-w: 37px;      /* 오른쪽 끝 전체화면 아이콘을 남기는 폭 */
+    --speed: 36s;        /* 문구 한 세트가 이동하는 시간(클수록 느림) */
   }
-  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  /* 임베드 높이가 낮으면(약 790px 이하) Power BI가 하단 바 배치를 바꿔 페이지 이동 버튼 위치가 달라짐 */
+  @media (max-height: 790px) { :root { --nav-l: 35px; --nav-r: 82px; } }
+
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
   .wrap { position: relative; width: 100%; height: 100%; }
-  iframe {
-    display: block; width: 100%; height: 100%; border: 0;
-    clip-path: polygon(0 0, 100% 0,
-                       100% calc(100% - var(--bar-h)),
-                       calc(100% - var(--cut-w)) calc(100% - var(--bar-h)),
-                       calc(100% - var(--cut-w)) 100%,
-                       0 100%);
-  }
-  /* clip-path 미지원 브라우저 대비: 같은 영역을 덮어 클릭 차단 */
-  .cover {
-    position: absolute; right: 0; bottom: 0;
-    width: var(--cut-w); height: var(--bar-h);
-    background: var(--bg);
-  }
+  iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+  /* 덮개: 페이지 이동 버튼 자리는 비워 두고 좌·우만 덮음 */
+  .mask { position: absolute; bottom: 0; height: var(--bar-h); overflow: hidden;
+          background: var(--bar-bg); user-select: none; }
+  .mask-l { left: 0; width: calc(50vw - var(--nav-l)); }
+  .mask-r { left: calc(50vw + var(--nav-r)); right: var(--full-w); }
+
+  /* 좌·우 덮개 안의 트랙은 같은 전체 폭 기준으로 겹쳐 있어 하나의 띠처럼 이어져 보임 */
+  .track { position: absolute; top: 0; height: 100%; width: 100vw;
+           display: flex; align-items: center; overflow: hidden; }
+  .mask-l .track { left: 0; }
+  .mask-r .track { left: calc(-50vw - var(--nav-r)); }
+
+  .belt { display: flex; flex: none; white-space: nowrap;
+          font: 12px/1 "Malgun Gothic", "Segoe UI", sans-serif;
+          animation: slide var(--speed) linear infinite; }
+  .set  { display: flex; align-items: center; padding-right: 90px; }
+  .tag  { color: #c00000; font-weight: 700; letter-spacing: .5px; margin-right: 18px; }
+  .msg  { color: #333; }
+  @keyframes slide { to { transform: translateX(calc(-100% / 3)); } }
 </style>
 </head>
 <body>
@@ -32,7 +45,19 @@
   <iframe title="Sales_Monitoring"
     src="https://app.powerbi.com/view?r=eyJrIjoiOWFlMTQzZGItMzk1Ni00YTBmLWJhZTgtY2I2YWZhYWI2YjVjIiwidCI6IjY0NjRjNDI4LTY3M2ItNGFlMS05NmJjLWM0NWMxMTJhZDJlZiJ9&amp;pageName=d11a28873bc1f79cb4ba"
     allowfullscreen="true"></iframe>
-  <div class="cover"></div>
+
+  <div class="mask mask-l"><div class="track"><div class="belt"></div></div></div>
+  <div class="mask mask-r"><div class="track"><div class="belt"></div></div></div>
 </div>
+
+<script>
+  // 이동 문구(대외비 표시 + 안내문)를 한 세트로 만들어 3회 반복 → 끊김 없이 순환
+  var TAG = '[대외비 | CONFIDENTIAL]';
+  var MSG = '본 자료는 사내 열람 전용 대외비 자료로, 외부 공유 및 반출을 금지하며 링크 전달, 사진 촬영, 화면 캡처 등 모든 형태의 무단 유출을 엄격히 제한합니다.';
+  var set = '<div class="set"><span class="tag">' + TAG + '</span><span class="msg">' + MSG + '</span></div>';
+  var html = set + set + set;
+  var belts = document.querySelectorAll('.belt');
+  for (var i = 0; i < belts.length; i++) belts[i].innerHTML = html;
+</script>
 </body>
 </html>
