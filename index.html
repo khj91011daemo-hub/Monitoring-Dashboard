@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Sales_Monitoring</title>
+<style>
+  :root {
+    --bar-h: 56px;      /* Power BI 하단 바 높이 */
+    --cut-w: 175px;     /* 오른쪽에서 가릴 폭(확대/축소 + SNS·공유·전체화면) */
+    --bg: #ffffff;      /* 가려진 영역 배경색 */
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  .wrap { position: relative; width: 100%; height: 100%; }
+  iframe {
+    display: block; width: 100%; height: 100%; border: 0;
+    clip-path: polygon(0 0, 100% 0,
+                       100% calc(100% - var(--bar-h)),
+                       calc(100% - var(--cut-w)) calc(100% - var(--bar-h)),
+                       calc(100% - var(--cut-w)) 100%,
+                       0 100%);
+  }
+  /* clip-path 미지원 브라우저 대비: 같은 영역을 덮어 클릭 차단 */
+  .cover {
+    position: absolute; right: 0; bottom: 0;
+    width: var(--cut-w); height: var(--bar-h);
+    background: var(--bg);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <iframe title="Sales_Monitoring"
+    src="https://app.powerbi.com/view?r=eyJrIjoiOWFlMTQzZGItMzk1Ni00YTBmLWJhZTgtY2I2YWZhYWI2YjVjIiwidCI6IjY0NjRjNDI4LTY3M2ItNGFlMS05NmJjLWM0NWMxMTJhZDJlZiJ9&amp;pageName=d11a28873bc1f79cb4ba"
+    allowfullscreen="true"></iframe>
+  <div class="cover"></div>
+</div>
+</body>
+</html>
