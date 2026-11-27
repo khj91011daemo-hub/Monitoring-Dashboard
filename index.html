@@ -42,10 +42,9 @@
 
   /* 열람자 표시 워터마크: 보고서 위를 천천히 떠다님(클릭은 통과) */
   .fw { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
-  .fw span { position: absolute; white-space: nowrap; font-size: 15px; font-weight: 700;
-             color: #000; opacity: .13; transform: rotate(-20deg);
-             animation: drift 40s linear infinite alternate; }
-  @keyframes drift { to { transform: translate(35vw, 12vh) rotate(-20deg); } }
+  .fw span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 15px; font-weight: 700;
+             color: #000; opacity: .14; transform: rotate(-20deg);
+             transition-property: left, top, transform; transition-timing-function: ease-in-out; }
 
   /* 로그인 전 화면 */
   .gate { position: absolute; inset: 0; z-index: 10; background: #fff;
@@ -123,13 +122,23 @@
   function buildFloat(who) {
     var text = who.name + (who.id ? ' (' + who.id + ')' : '');
     var box = document.getElementById('fw');
-    var pos = [[4, 8], [38, 30], [8, 55], [52, 72]];
-    for (var i = 0; i < pos.length; i++) {
+    var COUNT = 5;                         // 떠다니는 표시 개수
+    function rand(a, b) { return a + Math.random() * (b - a); }
+    function move(s, first) {
+      // 매번 무작위 위치·각도·이동 시간으로 천천히 이동 → 불규칙하게 둥둥 떠다님
+      var maxL = Math.max(0, box.clientWidth - s.offsetWidth);
+      var maxT = Math.max(0, box.clientHeight - 70);
+      var dur = first ? 0 : rand(6, 14);
+      s.style.transitionDuration = dur + 's';
+      s.style.left = rand(0, maxL) + 'px';
+      s.style.top = rand(0, maxT) + 'px';
+      s.style.transform = 'rotate(' + rand(-35, 15) + 'deg)';
+      setTimeout(function () { move(s, false); }, (first ? 100 : dur * 1000) * rand(0.7, 1.2));
+    }
+    for (var i = 0; i < COUNT; i++) {
       var s = el('span', '', text);
-      s.style.left = pos[i][0] + '%';
-      s.style.top = pos[i][1] + '%';
-      s.style.animationDelay = (-i * 9) + 's';
       box.appendChild(s);
+      move(s, true);
     }
   }
 
