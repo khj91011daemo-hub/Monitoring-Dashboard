@@ -46,8 +46,32 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* 자체 전체화면 버튼: 덮개·문구·열람자 표시가 함께 전체화면이 됨(Power BI 전체화면 아이콘은 덮어 둠) */
-  .fs { position: absolute; right: 8px; bottom: 6px; z-index: 6; width: 26px; height: 24px; padding: 0;
-        border: 0; background: var(--bar-bg); color: #333; font-size: 16px; line-height: 24px; cursor: pointer; }
+  .fs { position: absolute; right: 0; bottom: 0; z-index: 6; width: 40px; height: var(--bar-h); padding: 0;
+        border: 0; background: var(--bar-bg); color: #333; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; }
+  .fs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
+            stroke-linecap: round; stroke-linejoin: round; }
+  .wrap.is-fs .ic-in, .wrap:not(.is-fs) .ic-out { display: none; }
+
+  /* 페이지 리모콘: 전체화면일 때만 왼쪽에 표시 (Power BI 안의 페이지는 pageName 주소로 이동) */
+  .remote { display: none; position: absolute; left: 8px; top: 50%; transform: translateY(-50%); z-index: 7;
+            width: 232px; background: rgba(255,255,255,.96); border: 1px solid #bdbdbd; border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0,0,0,.18); font: 12px "Malgun Gothic", "Segoe UI", sans-serif; color: #222; }
+  .wrap.is-fs .remote { display: block; }
+  .rm-head { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px;
+             border-bottom: 1px solid #e3e3e3; font-weight: 700; color: #004b8d; }
+  .rm-head button { border: 0; background: none; cursor: pointer; font-size: 14px; color: #555; padding: 0 2px; }
+  .rm-body { padding: 8px; }
+  .rm-row { display: flex; gap: 4px; align-items: center; }
+  .rm-row button { flex: none; width: 28px; height: 26px; border: 1px solid #bdbdbd; background: #f5f5f5;
+                   border-radius: 4px; cursor: pointer; font-size: 15px; line-height: 1; color: #333; }
+  .rm-row button:hover { background: #e8eef5; }
+  .rm-row select { flex: 1; min-width: 0; height: 26px; font: 12px "Malgun Gothic", sans-serif;
+                   border: 1px solid #bdbdbd; border-radius: 4px; background: #fff; color: #222; }
+  .rm-cnt { margin-top: 6px; text-align: center; color: #666; }
+  .remote.min { width: auto; }
+  .remote.min .rm-body { display: none; }
+  .remote.min .rm-head { border-bottom: 0; gap: 8px; }
   .fw { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
   .fw span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 15px; font-weight: 700;
              color: #000; opacity: .14; transform: rotate(-20deg);
@@ -72,7 +96,21 @@
   <div class="mask mask-r"><div class="track"><div class="belt"></div></div></div>
   <div class="sr" id="aiNotice"></div>
   <div class="fw" id="fw"></div>
-  <button class="fs" id="fsBtn" type="button" title="전체화면" aria-label="전체화면">&#x26F6;</button>
+  <button class="fs" id="fsBtn" type="button" title="전체화면" aria-label="전체화면">
+    <svg class="ic-in" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 3.5H16.5V8.5M16.5 3.5L10 10M8.5 16.5H3.5V11.5M3.5 16.5L10 10"/></svg>
+    <svg class="ic-out" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 8.5H11.5V3.5M11.5 8.5L17 3M3.5 11.5H8.5V16.5M8.5 11.5L3 17"/></svg>
+  </button>
+  <div class="remote" id="remote">
+    <div class="rm-head"><span>페이지</span><button id="rmMin" type="button" title="접기/펼치기" aria-label="접기/펼치기">&#x25C2;</button></div>
+    <div class="rm-body">
+      <div class="rm-row">
+        <button id="rmPrev" type="button" title="이전 페이지" aria-label="이전 페이지">&#x2039;</button>
+        <select id="rmSel" aria-label="페이지 선택"></select>
+        <button id="rmNext" type="button" title="다음 페이지" aria-label="다음 페이지">&#x203A;</button>
+      </div>
+      <div class="rm-cnt" id="rmCnt"></div>
+    </div>
+  </div>
 
   <div class="gate" id="gate">
     <h1>[대외비 | CONFIDENTIAL]</h1>
@@ -109,6 +147,13 @@
     var w = document.querySelector('.wrap');
     if (w.requestFullscreen) { w.requestFullscreen().catch(function () {}); }
   };
+
+  // 전체화면 상태 표시(아이콘 전환·리모콘 표시)
+  document.addEventListener('fullscreenchange', function () {
+    var on = !!document.fullscreenElement;
+    document.querySelector('.wrap').classList.toggle('is-fs', on);
+    fsBtn.title = on ? '전체화면 닫기' : '전체화면'; fsBtn.setAttribute('aria-label', fsBtn.title);
+  });
 
   var frame = document.getElementById('report');
   var gate = document.getElementById('gate');
@@ -163,6 +208,45 @@
       move(s, true);
     }
   }
+
+  /* ===== 페이지 리모콘(전체화면에서 왼쪽 표시) =====
+     Power BI 안의 페이지는 바깥에서 조작할 수 없어, 주소의 pageName을 바꿔 다시 불러오는 방식(필터·슬라이서는 초기화됨).
+     pageName은 게시된 보고서에서 읽은 값. 보고서 페이지가 추가·삭제·이름 변경되면 이 목록을 고쳐야 함. */
+  var PAGES = [
+    ['d11a28873bc1f79cb4ba', '01. 매출·판매량 추이 및 성장률'],
+    ['9dfb597d26893bfe511c', '02. 매출·판매량 추이 및 변동요인 (월별)'],
+    ['7efc876f16e771bd2917', '03. 매출 구성 및 단가 효과 분석'],
+    ['84f5691cd1fc3cdba7a9', '04. 제품별 매출 추이 및 집중도'],
+    ['7029008fbbfcdedaa3cd', '05. 제품별 판매량 추이 및 집중도'],
+    ['4176a3a970e92f1c09ce', '06. 제품별 평균단가 추이 및 비교'],
+    ['3098e18c5d17025cc717', '07. 제품별 포지셔닝 분석'],
+    ['59fc967715f5a47fa832', '08. 지역별 매출액·판매량 비교'],
+    ['4845b7620e2806d78342', '09. 지역별 판매량·판가 포지션'],
+    ['0803684c07b78ec640fb', '10. 지역별 매출액·판매량·판가 비교(누적)'],
+    ['e9dbe5a5bcd737abcb08', '11. 지역별 성장세·단가 변동'],
+    ['78aef600dea7c12845a1', '12. 제품별 지역 매출액·판매량 비교'],
+    ['eae1d3ddac7f6c1c1bdd', '13. 제품별 지역 매출액·판매량 비교(누적)'],
+    ['e91801abf35de08b5fd0', '14. 제품별 지역 성장세·단가 변동'],
+    ['66e549cef7e897920607', '15. 제품별 지역 평균판가 비교']
+  ];
+  var BASE_URL = REPORT_URL.replace(/&pageName=.*$/, '');
+  var rmSel = document.getElementById('rmSel'), rmCnt = document.getElementById('rmCnt'), curPage = 0;
+  PAGES.forEach(function (p, i) { var o = document.createElement('option'); o.value = i; o.textContent = p[1]; rmSel.appendChild(o); });
+  function goPage(i) {
+    if (i < 0 || i >= PAGES.length || !frame.src) return;
+    curPage = i;
+    rmSel.value = i;
+    rmCnt.textContent = (i + 1) + ' / ' + PAGES.length;
+    frame.src = BASE_URL + '&pageName=' + PAGES[i][0];
+  }
+  rmCnt.textContent = '1 / ' + PAGES.length;
+  rmSel.onchange = function () { goPage(parseInt(rmSel.value, 10)); };
+  document.getElementById('rmPrev').onclick = function () { goPage(curPage - 1); };
+  document.getElementById('rmNext').onclick = function () { goPage(curPage + 1); };
+  document.getElementById('rmMin').onclick = function () {
+    var r = document.getElementById('remote'); r.classList.toggle('min');
+    this.innerHTML = r.classList.contains('min') ? '&#x25B8;' : '&#x25C2;';
+  };
 
   function showReport(who) {
     frame.src = REPORT_URL;
