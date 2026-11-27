@@ -15,7 +15,8 @@
   /* 임베드 높이가 낮으면(약 790px 이하) Power BI가 하단 바 배치를 바꿔 페이지 이동 버튼 위치가 달라짐 */
   @media (max-height: 790px) { :root { --nav-l: 35px; --nav-r: 82px; } }
 
-  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden;
+               font-family: "Malgun Gothic", "Segoe UI", sans-serif; }
   .wrap { position: relative; width: 100%; height: 100%; }
   iframe { display: block; width: 100%; height: 100%; border: 0; }
 
@@ -31,33 +32,149 @@
   .mask-l .track { left: 0; }
   .mask-r .track { left: calc(-50vw - var(--nav-r)); }
 
-  .belt { display: flex; flex: none; white-space: nowrap;
-          font: 12px/1 "Malgun Gothic", "Segoe UI", sans-serif;
+  .belt { display: flex; flex: none; white-space: nowrap; font-size: 12px; line-height: 1;
           animation: slide var(--speed) linear infinite; }
   .set  { display: flex; align-items: center; padding-right: 90px; }
   .tag  { color: #c00000; font-weight: 700; letter-spacing: .5px; margin-right: 18px; }
+  .who  { color: #003a70; font-weight: 700; margin-right: 18px; }
   .msg  { color: #333; }
   @keyframes slide { to { transform: translateX(calc(-100% / 3)); } }
+
+  /* 열람자 표시 워터마크: 보고서 위를 천천히 떠다님(클릭은 통과) */
+  .fw { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+  .fw span { position: absolute; white-space: nowrap; font-size: 15px; font-weight: 700;
+             color: #000; opacity: .13; transform: rotate(-20deg);
+             animation: drift 40s linear infinite alternate; }
+  @keyframes drift { to { transform: translate(35vw, 12vh) rotate(-20deg); } }
+
+  /* 로그인 전 화면 */
+  .gate { position: absolute; inset: 0; z-index: 10; background: #fff;
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          text-align: center; color: #333; }
+  .gate h1 { font-size: 18px; margin: 0 0 8px; color: #c00000; }
+  .gate p  { font-size: 13px; margin: 0 0 16px; }
+  .gate button { font: 14px "Malgun Gothic", sans-serif; padding: 9px 22px; cursor: pointer;
+                 border: 1px solid #004b8d; background: #004b8d; color: #fff; border-radius: 4px; }
+  .gate .err { color: #c00000; margin-top: 12px; font-size: 12px; min-height: 16px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <iframe title="Sales_Monitoring"
-    src="https://app.powerbi.com/view?r=eyJrIjoiOWFlMTQzZGItMzk1Ni00YTBmLWJhZTgtY2I2YWZhYWI2YjVjIiwidCI6IjY0NjRjNDI4LTY3M2ItNGFlMS05NmJjLWM0NWMxMTJhZDJlZiJ9&amp;pageName=d11a28873bc1f79cb4ba"
-    allowfullscreen="true"></iframe>
+  <iframe id="report" title="Sales_Monitoring" allowfullscreen="true"></iframe>
 
   <div class="mask mask-l"><div class="track"><div class="belt"></div></div></div>
   <div class="mask mask-r"><div class="track"><div class="belt"></div></div></div>
+  <div class="fw" id="fw"></div>
+
+  <div class="gate" id="gate">
+    <h1>[대외비 | CONFIDENTIAL]</h1>
+    <p>사내 열람 전용 자료입니다. 회사 Microsoft 계정으로 로그인해 주세요.</p>
+    <button id="loginBtn" type="button" style="display:none">Microsoft 로그인</button>
+    <div class="err" id="gateMsg"></div>
+  </div>
 </div>
 
+<script src="msal-browser.min.js"></script>
 <script>
-  // 이동 문구(대외비 표시 + 안내문)를 한 세트로 만들어 3회 반복 → 끊김 없이 순환
+(function () {
+  /* ===== 설정 ===== */
+  // MS 관리자가 앱 등록 후 알려 주는 '애플리케이션(클라이언트) ID'. 비워 두면 로그인 없이(열람자 표시 없이) 동작
+  var CLIENT_ID = '';
+  var TENANT_ID = '6464c428-673b-4ae1-96bc-c45c112ad2ef';   // 회사(테넌트) ID
+  var FLOAT_WATERMARK = true;                                // 보고서 위 떠다니는 열람자 워터마크 사용 여부
+  var REPORT_URL = 'https://app.powerbi.com/view?r=eyJrIjoiOWFlMTQzZGItMzk1Ni00YTBmLWJhZTgtY2I2YWZhYWI2YjVjIiwidCI6IjY0NjRjNDI4LTY3M2ItNGFlMS05NmJjLWM0NWMxMTJhZDJlZiJ9&pageName=d11a28873bc1f79cb4ba';
   var TAG = '[대외비 | CONFIDENTIAL]';
   var MSG = '본 자료는 사내 열람 전용 대외비 자료로, 외부 공유 및 반출을 금지하며 링크 전달, 사진 촬영, 화면 캡처 등 모든 형태의 무단 유출을 엄격히 제한합니다.';
-  var set = '<div class="set"><span class="tag">' + TAG + '</span><span class="msg">' + MSG + '</span></div>';
-  var html = set + set + set;
-  var belts = document.querySelectorAll('.belt');
-  for (var i = 0; i < belts.length; i++) belts[i].innerHTML = html;
+
+  // 로그인 팝업이 돌아온 화면이면 MSAL(원래 창)이 처리하고 창을 닫으므로 아무것도 하지 않음
+  if (window.opener && window.opener !== window && /[#&?](code|error)=/.test(location.hash + location.search)) return;
+
+  var frame = document.getElementById('report');
+  var gate = document.getElementById('gate');
+  var gateMsg = document.getElementById('gateMsg');
+  var btn = document.getElementById('loginBtn');
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function stamp() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function buildBelts(who) {
+    var label = who ? who.name + (who.id ? ' (' + who.id + ')' : '') + ' · ' + stamp() : '';
+    var belts = document.querySelectorAll('.belt');
+    for (var i = 0; i < belts.length; i++) {
+      for (var k = 0; k < 3; k++) {           // 3회 반복 → 끊김 없이 순환
+        var set = el('div', 'set');
+        set.appendChild(el('span', 'tag', TAG));
+        if (label) set.appendChild(el('span', 'who', '열람자: ' + label));
+        set.appendChild(el('span', 'msg', MSG));
+        belts[i].appendChild(set);
+      }
+    }
+  }
+
+  function buildFloat(who) {
+    var text = who.name + (who.id ? ' (' + who.id + ')' : '');
+    var box = document.getElementById('fw');
+    var pos = [[4, 8], [38, 30], [8, 55], [52, 72]];
+    for (var i = 0; i < pos.length; i++) {
+      var s = el('span', '', text);
+      s.style.left = pos[i][0] + '%';
+      s.style.top = pos[i][1] + '%';
+      s.style.animationDelay = (-i * 9) + 's';
+      box.appendChild(s);
+    }
+  }
+
+  function showReport(who) {
+    frame.src = REPORT_URL;
+    gate.style.display = 'none';
+    buildBelts(who);
+    if (who && FLOAT_WATERMARK) buildFloat(who);
+  }
+
+  /* ===== 로그인 없이 동작(관리자 앱 등록 전) ===== */
+  if (!CLIENT_ID) { showReport(null); return; }
+
+  /* ===== Microsoft 로그인 ===== */
+  if (typeof msal === 'undefined') { gateMsg.textContent = '로그인 모듈(msal-browser.min.js)을 불러오지 못했습니다.'; return; }
+
+  var app = new msal.PublicClientApplication({
+    auth: {
+      clientId: CLIENT_ID,
+      authority: 'https://login.microsoftonline.com/' + TENANT_ID,
+      redirectUri: location.origin + location.pathname
+    },
+    cache: { cacheLocation: 'localStorage' }
+  });
+
+  function accept(acct) {
+    if (acct.tenantId && acct.tenantId.toLowerCase() !== TENANT_ID) {
+      gateMsg.textContent = '회사 계정이 아닙니다: ' + (acct.username || '');
+      btn.style.display = '';
+      return;
+    }
+    showReport({ name: acct.name || '', id: acct.username || '' });
+  }
+
+  var accounts = app.getAllAccounts();
+  if (accounts.length) { accept(accounts[0]); }
+  else { btn.style.display = ''; }
+
+  btn.onclick = function () {
+    gateMsg.textContent = '';
+    app.loginPopup({ scopes: ['openid', 'profile'] })
+      .then(function (r) { accept(r.account); })
+      .catch(function (e) { gateMsg.textContent = '로그인 실패: ' + (e.errorMessage || e.message || e); });
+  };
+})();
 </script>
 </body>
 </html>
