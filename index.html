@@ -20,7 +20,7 @@
           background: var(--bar-bg); user-select: none; display: flex; align-items: center; }
 
   /* 문구 띠: 왼쪽 끝 ~ 피드백 링크 왼쪽 */
-  .track { position: relative; flex: 1; min-width: 0; height: 100%; margin-left: 12px; margin-right: 172px;
+  .track { position: relative; flex: 1; min-width: 0; height: 100%; margin-left: 12px; margin-right: 188px;
            display: flex; align-items: center; overflow: hidden; }
 
   .belt { display: flex; flex: none; white-space: nowrap; font-size: 12px; line-height: 1;
@@ -37,17 +37,17 @@
 
   /* 자체 전체화면 버튼: 덮개·문구·열람자 표시가 함께 전체화면이 됨(Power BI 전체화면 아이콘은 덮어 둠) */
   .fs { position: absolute; right: 0; bottom: 0; z-index: 6; width: 40px; height: var(--bar-h); padding: 0;
-        border: 0; background: var(--bar-bg); color: #333; cursor: pointer;
+        border: 0; border-left: 1px solid #c4c4c4; background: var(--bar-bg); color: #333; cursor: pointer;
         display: flex; align-items: center; justify-content: center; }
   .fs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
             stroke-linecap: round; stroke-linejoin: round; }
   .wrap.is-fs .ic-in, .wrap:not(.is-fs) .ic-out { display: none; }
 
   /* 피드백 폼 링크: 전체화면 버튼 왼쪽(새 탭으로 열림) */
-  .fb { position: absolute; right: 40px; bottom: 0; z-index: 6; width: 132px; height: var(--bar-h);
-        background: var(--bar-bg); color: #003a70; font-size: 12px; font-weight: 700; text-decoration: none;
+  .fb { position: absolute; right: 50px; bottom: calc((var(--bar-h) - 24px) / 2); z-index: 6; width: 128px; height: 24px;
+        background: #003a70; color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; border-radius: 12px;
         display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .fb:hover { background: #d6d6d6; }
+  .fb:hover { background: #004b8d; }
   .fb svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7;
             stroke-linecap: round; stroke-linejoin: round; }
 
